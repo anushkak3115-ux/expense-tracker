@@ -1,934 +1,845 @@
 
-(function () {
-    "use strict";
+(() => {
+  "use strict";
 
-    /* =====================================================
-       1. CONFIGURATION & CONSTANTS
-       ===================================================== */
+  /* =====================================
+     1. CONFIGURATION
+  ===================================== */
 
-    // Transaction Categories
-    var CATS = {
-        Food: ["🍜", "#c98a5b"],
-        Transport: ["🚆", "#6fa8c0"],
-        Rent: ["🏠", "#8a5f4b"],
-        Bills: ["💡", "#d9b44a"],
-        Shopping: ["🛍️", "#b783a6"],
-        Health: ["💊", "#6fae98"],
-        Salary: ["💼", "#5b8a72"],
-        Other: ["📦", "#9a948a"]
-    };
-
-    var NAMES = Object.keys(CATS);
-
-    // LocalStorage Keys
-    var K = "ledgerly:v1";
-    var KB = "ledgerly:budget";
-    var KT = "ledgerly:theme";
-
-    // Application State
-    var items = [];
-    var budget = 0;
-    var lastDel = null;
-    var tmr;
-    var shown = 0;
-
-    // Currency Formatter
-    var fmt = new Intl.NumberFormat("en-IN", {
-        style: "currency",
-        currency: "INR",
-        maximumFractionDigits: 2
-    });
-
-    // DOM Helper
-    var $ = function (id) {
-        return document.getElementById(id);
-    };
-
-    // SVG Namespace
-    var NS = "http://www.w3.org/2000/svg";
-
-
-    /* =====================================================
-       2. LOCAL STORAGE MANAGEMENT
-       ===================================================== */
-
-    // Retrieve Stored Data
-    function get(k) {
-        try {
-            return localStorage.getItem(k);
-        } catch (e) {
-            return null;
-        }
+  const CATS = {
+    Food: {
+      emoji: "🍔",
+      color: "#f2a65a"
+    },
+    Transport: {
+      emoji: "🚗",
+      color: "#5b9bea"
+    },
+    Rent: {
+      emoji: "🏠",
+      color: "#9675dc"
+    },
+    Bills: {
+      emoji: "💡",
+      color: "#e6c34f"
+    },
+    Shopping: {
+      emoji: "🛍️",
+      color: "#e875a8"
+    },
+    Health: {
+      emoji: "❤️",
+      color: "#e56b70"
+    },
+    Salary: {
+      emoji: "💰",
+      color: "#29b78b"
+    },
+    Other: {
+      emoji: "📦",
+      color: "#8c98aa"
     }
-
-    // Store Data
-    function put(k, v) {
-        try {
-            localStorage.setItem(k, v);
-        } catch (e) {}
-    }
-
-    // Save Transactions
-    function save() {
-        put(K, JSON.stringify(items));
-    }
-
-
-    /* =====================================================
-       3. DATE & DOM UTILITIES
-       ===================================================== */
-
-    // Get Today's Date
-    function today() {
-        var d = new Date();
-
-        d.setMinutes(
-            d.getMinutes() - d.getTimezoneOffset()
-        );
-
-        return d.toISOString().slice(0, 10);
-    }
-
-    // Extract Year-Month
-    function mkey(s) {
-        return s.slice(0, 7);
-    }
-
-    // Create HTML Element
-    function el(t, c, x) {
-        var e = document.createElement(t);
-
-        if (c) {
-            e.className = c;
-        }
-
-        if (x != null) {
-            e.textContent = x;
-        }
-
-        return e;
-    }
-
-
-    /* =====================================================
-       4. BALANCE ANIMATION
-       ===================================================== */
-
-    function countTo(node, to) {
-        var from = shown;
-
-        shown = to;
-
-        if (
-            matchMedia("(prefers-reduced-motion: reduce)").matches ||
-            from === to
-        ) {
-            node.textContent = fmt.format(to);
-            return;
-        }
-
-        var t0 = performance.now();
-
-        (function step(t) {
-            var p = Math.min((t - t0) / 600, 1);
-            var e = 1 - Math.pow(1 - p, 3);
-
-            node.textContent = fmt.format(
-                from + (to - from) * e
-            );
-
-            if (p < 1) {
-                requestAnimationFrame(step);
-            }
-        })(t0);
-    }
-
-
-    /* =====================================================
-       5. FINANCIAL SUMMARY & BUDGET CALCULATIONS
-       ===================================================== */
-
-    function summary() {
-        var inc = 0;
-        var exp = 0;
-
-        var cm = mkey(today());
-
-        var mi = 0;
-        var me = 0;
-
-        // Calculate Income and Expenses
-        items.forEach(function (t) {
-            var v = t.amount;
-
-            if (t.type === "income") {
-                inc += v;
-
-                if (mkey(t.date) === cm) {
-                    mi += v;
-                }
-            } else {
-                exp += v;
-
-                if (mkey(t.date) === cm) {
-                    me += v;
-                }
-            }
-        });
-
-        // Update Financial Summary
-        countTo($("balance"), inc - exp);
-
-        $("income").textContent = fmt.format(inc);
-        $("expense").textContent = fmt.format(exp);
-        $("saved").textContent = fmt.format(mi - me);
-
-
-        /* Budget Progress Calculation */
-
-        var pct = budget > 0
-            ? (me / budget) * 100
-            : 0;
-
-        var f = $("mfill");
-
-        f.style.width = Math.min(pct, 100) + "%";
-
-        // Budget Status Colors
-        f.style.background =
-            pct >= 100
-                ? "var(--expense)"
-                : pct >= 80
-                    ? "var(--warn)"
-                    : "var(--ok)";
-
-        // Accessible Progress Value
-        $("meter").setAttribute(
-            "aria-valuenow",
-            Math.round(Math.min(pct, 100))
-        );
-
-        // Budget Information
-        $("bnote").textContent =
-            budget > 0
-                ? (
-                    pct >= 100
-                        ? "Over budget by " +
-                          fmt.format(me - budget) +
-                          " this month."
-                        : fmt.format(me) +
-                          " of " +
-                          fmt.format(budget) +
-                          " used. " +
-                          fmt.format(budget - me) +
-                          " left."
-                )
-                : "Set a limit to see how much of it you have used this month.";
-    }
-
-
-    /* =====================================================
-       6. DONUT CHART - SPENDING BY CATEGORY
-       ===================================================== */
-
-    function donut() {
-        var svg = $("donut");
-        var lg = $("legend");
-
-        svg.textContent = "";
-        lg.textContent = "";
-
-        var tot = {};
-        var sum = 0;
-
-        // Calculate Category-wise Expenses
-        items.forEach(function (t) {
-            if (t.type === "expense") {
-                tot[t.cat] = (tot[t.cat] || 0) + t.amount;
-                sum += t.amount;
-            }
-        });
-
-        $("dtotal").textContent = fmt.format(sum);
-
-        // Background Circle
-        var bg = document.createElementNS(NS, "circle");
-
-        bg.setAttribute("cx", 21);
-        bg.setAttribute("cy", 21);
-        bg.setAttribute("r", 15.9155);
-
-        bg.style.stroke = "var(--line)";
-
-        svg.appendChild(bg);
-
-        // Sort Categories by Spending
-        var keys = Object.keys(tot).sort(function (a, b) {
-            return tot[b] - tot[a];
-        });
-
-        // Empty Chart State
-        if (!keys.length) {
-            lg.appendChild(
-                el(
-                    "li",
-                    "empty",
-                    "Add an expense to see your spending split."
-                )
-            );
-
-            return;
-        }
-
-        var off = 25;
-
-        // Generate Donut Segments
-        keys.forEach(function (k) {
-            var p = (tot[k] / sum) * 100;
-
-            var c = document.createElementNS(NS, "circle");
-
-            c.setAttribute("cx", 21);
-            c.setAttribute("cy", 21);
-            c.setAttribute("r", 15.9155);
-
-            c.style.stroke = CATS[k][1];
-
-            c.style.strokeDasharray =
-                Math.max(p - 0.6, 0.1) +
-                " " +
-                (100 - Math.max(p - 0.6, 0.1));
-
-            c.style.strokeDashoffset = off;
-
-            svg.appendChild(c);
-
-            off -= p;
-
-
-            // Generate Legend Item
-            var li = el("li");
-            var l = el("span");
-            var i = el("i");
-
-            i.style.background = CATS[k][1];
-
-            l.append(i, k);
-
-            li.append(
-                l,
-                el(
-                    "span",
-                    null,
-                    fmt.format(tot[k]) +
-                    " (" +
-                    Math.round(p) +
-                    "%)"
-                )
-            );
-
-            lg.appendChild(li);
-        });
-    }
-
-
-    /* =====================================================
-       7. SIX-MONTH INCOME & EXPENSE TREND
-       ===================================================== */
-
-    function trend() {
-        var box = $("trend");
-
-        box.textContent = "";
-
-        var now = new Date();
-        var ms = [];
-
-        // Generate Previous Six Months
-        for (var i = 5; i >= 0; i--) {
-            var d = new Date(
-                now.getFullYear(),
-                now.getMonth() - i,
-                1
-            );
-
-            ms.push({
-                k:
-                    d.getFullYear() +
-                    "-" +
-                    String(d.getMonth() + 1).padStart(2, "0"),
-
-                n: d.toLocaleDateString("en-IN", {
-                    month: "short"
-                }),
-
-                i: 0,
-                o: 0
-            });
-        }
-
-        // Calculate Monthly Transactions
-        items.forEach(function (t) {
-            ms.forEach(function (m) {
-                if (m.k === mkey(t.date)) {
-                    if (t.type === "income") {
-                        m.i += t.amount;
-                    } else {
-                        m.o += t.amount;
-                    }
-                }
-            });
-        });
-
-        // Find Maximum Value for Scaling
-        var mx = Math.max.apply(
-            null,
-            ms.map(function (m) {
-                return Math.max(m.i, m.o);
-            }).concat([1])
-        );
-
-        var desc = [];
-
-        // Generate Monthly Chart Bars
-        ms.forEach(function (m) {
-            var c = el("div", "mon");
-            var p = el("div", "pair");
-
-            var a = el("b", "in");
-            var b = el("b", "out");
-
-            // Income Bar
-            a.style.height = (m.i / mx * 100) + "%";
-            a.title = "Income " + fmt.format(m.i);
-
-            // Expense Bar
-            b.style.height = (m.o / mx * 100) + "%";
-            b.title = "Expenses " + fmt.format(m.o);
-
-            p.append(a, b);
-
-            c.append(
-                p,
-                el("span", null, m.n)
-            );
-
-            box.appendChild(c);
-
-            desc.push(
-                m.n +
-                ": income " +
-                fmt.format(m.i) +
-                ", expenses " +
-                fmt.format(m.o)
-            );
-        });
-
-        // Accessible Chart Description
-        box.setAttribute(
-            "aria-label",
-            "Income and expenses by month. " + desc.join(". ")
-        );
-    }
-
-
-    /* =====================================================
-       8. TRANSACTION HISTORY & FILTERING
-       ===================================================== */
-
-    function list() {
-        var ul = $("list");
-
-        ul.textContent = "";
-
-        // Get Filter Values
-        var ft = $("ftype").value;
-        var fc = $("fcat").value;
-
-        var q = $("q").value.trim().toLowerCase();
-
-        // Filter and Sort Transactions
-        var rows = items
-            .filter(function (t) {
-                return (
-                    (ft === "all" || t.type === ft) &&
-                    (fc === "all" || t.cat === fc) &&
-                    (
-                        !q ||
-                        t.desc.toLowerCase().indexOf(q) > -1
-                    )
-                );
-            })
-            .sort(function (a, b) {
-                return a.date < b.date
-                    ? 1
-                    : a.date > b.date
-                        ? -1
-                        : b.id - a.id;
-            });
-
-
-        // Empty Transaction State
-        if (!rows.length) {
-            var li = el("li", "empty");
-
-            var p = el(
-                "p",
-                null,
-                items.length
-                    ? "No transactions match your search or filters."
-                    : "No transactions yet. Add your first one using the form."
-            );
-
-            p.style.margin = 0;
-
-            li.appendChild(p);
-
-            // Sample Transactions Button
-            if (!items.length) {
-                var s = el(
-                    "button",
-                    "btn ghost",
-                    "Add sample transactions"
-                );
-
-                s.type = "button";
-                s.onclick = samples;
-
-                li.appendChild(s);
-            }
-
-            ul.appendChild(li);
-
-            return;
-        }
-
-
-        /* Render Transaction Items */
-
-        rows.forEach(function (t) {
-            var li = el("li", "item " + t.type);
-
-            // Category Icon
-            var ic = el(
-                "span",
-                "ico",
-                CATS[t.cat][0]
-            );
-
-            ic.style.background = CATS[t.cat][1] + "33";
-
-            ic.setAttribute("aria-hidden", "true");
-
-
-            // Transaction Description
-            var n = el("div", "name", t.desc);
-
-            // Transaction Date and Category
-            var s = el(
-                "div",
-                "sub",
-                t.cat +
-                ", " +
-                new Date(t.date + "T00:00").toLocaleDateString(
-                    "en-IN",
-                    {
-                        day: "numeric",
-                        month: "short",
-                        year: "numeric"
-                    }
-                )
-            );
-
-            var mid = el("div");
-
-            mid.append(n, s);
-
-
-            // Transaction Amount
-            var v = el(
-                "div",
-                "val",
-                (t.type === "income" ? "+" : "−") +
-                fmt.format(t.amount)
-            );
-
-
-            // Delete Button
-            var d = el("button", "del", "Delete");
-
-            d.type = "button";
-
-            d.setAttribute(
-                "aria-label",
-                "Delete " + t.desc
-            );
-
-            d.onclick = function () {
-                lastDel = t;
-
-                items = items.filter(function (x) {
-                    return x.id !== t.id;
-                });
-
-                save();
-                render();
-
-                toast("Deleted “" + t.desc + "”");
-            };
-
-
-            // Append Transaction Elements
-            li.append(ic, mid, v, d);
-
-            ul.appendChild(li);
-        });
-    }
-
-
-    /* =====================================================
-       9. TOAST NOTIFICATION & UNDO FUNCTIONALITY
-       ===================================================== */
-
-    function toast(m) {
-        $("tmsg").textContent = m;
-
-        $("toast").classList.add("show");
-
-        clearTimeout(tmr);
-
-        tmr = setTimeout(function () {
-            $("toast").classList.remove("show");
-            lastDel = null;
-        }, 6000);
-    }
-
-
-    // Undo Deleted Transaction
-    $("undo").onclick = function () {
-        if (lastDel) {
-            items.push(lastDel);
-
-            lastDel = null;
-
-            save();
-            render();
-        }
-
-        $("toast").classList.remove("show");
-    };
-
-
-    /* =====================================================
-       10. MAIN RENDER FUNCTION
-       ===================================================== */
-
-    function render() {
-        summary();
-        donut();
-        trend();
-        list();
-    }
-
-
-    /* =====================================================
-       11. SAMPLE TRANSACTION GENERATOR
-       ===================================================== */
-
-    function samples() {
-        var b = Date.now();
-        var n = new Date();
-
-        // Sample Transaction Data
-        var r = [
-            [0, "Monthly salary", 52000, "income", "Salary", 1],
-            [0, "Room rent", 14000, "expense", "Rent", 2],
-            [0, "Groceries", 3250.5, "expense", "Food", 4],
-            [0, "Train pass", 720, "expense", "Transport", 5],
-            [0, "Electricity bill", 1480, "expense", "Bills", 6],
-            [0, "Pharmacy", 460, "expense", "Health", 7],
-            [0, "New headphones", 2999, "expense", "Shopping", 8],
-
-            [1, "Monthly salary", 52000, "income", "Salary", 1],
-            [1, "Room rent", 14000, "expense", "Rent", 2],
-            [1, "Groceries", 4100, "expense", "Food", 9],
-            [1, "Internet", 799, "expense", "Bills", 10],
-            [1, "Weekend trip", 5200, "expense", "Other", 18],
-
-            [2, "Monthly salary", 50000, "income", "Salary", 1],
-            [2, "Room rent", 14000, "expense", "Rent", 2],
-            [2, "Groceries", 3800, "expense", "Food", 11],
-            [2, "Shoes", 2400, "expense", "Shopping", 15],
-
-            [3, "Monthly salary", 50000, "income", "Salary", 1],
-            [3, "Room rent", 14000, "expense", "Rent", 2],
-            [3, "Groceries", 3500, "expense", "Food", 12],
-            [3, "Doctor visit", 900, "expense", "Health", 20],
-
-            [4, "Monthly salary", 48000, "income", "Salary", 1],
-            [4, "Room rent", 13000, "expense", "Rent", 2],
-            [4, "Groceries", 3300, "expense", "Food", 12],
-
-            [5, "Monthly salary", 48000, "income", "Salary", 1],
-            [5, "Room rent", 13000, "expense", "Rent", 2],
-            [5, "Groceries", 3100, "expense", "Food", 12]
-        ];
-
-
-        // Generate Dates and Transactions
-        r.forEach(function (x, i) {
-            var d = new Date(
-                n.getFullYear(),
-                n.getMonth() - x[0],
-                Math.min(x[5], 28)
-            );
-
-            if (d > n) {
-                d = n;
-            }
-
-            d.setMinutes(
-                d.getMinutes() - d.getTimezoneOffset()
-            );
-
-            items.push({
-                id: b + i,
-                desc: x[1],
-                amount: x[2],
-                type: x[3],
-                cat: x[4],
-                date: d.toISOString().slice(0, 10)
-            });
-        });
-
-
-        // Default Budget
-        if (!budget) {
-            budget = 30000;
-
-            $("budget").value = budget;
-
-            put(KB, budget);
-        }
-
-        save();
-        render();
-    }
-
-
-    /* =====================================================
-       12. ADD TRANSACTION FORM
-       ===================================================== */
-
-    $("form").addEventListener("submit", function (e) {
-        e.preventDefault();
-
-        var f = e.target;
-
-        var desc = f.desc.value.trim();
-        var amt = parseFloat(f.amt.value);
-
-        var err = $("err");
-
-
-        // Validate Description
-        if (!desc) {
-            err.textContent = "Enter a description.";
-
-            f.desc.focus();
-
-            return;
-        }
-
-
-        // Validate Amount
-        if (!(amt > 0)) {
-            err.textContent = "Enter an amount greater than zero.";
-
-            f.amt.focus();
-
-            return;
-        }
-
-
-        // Validate Date
-        if (!f.date.value) {
-            err.textContent = "Choose a date.";
-
-            f.date.focus();
-
-            return;
-        }
-
-
-        // Clear Error Message
-        err.textContent = "";
-
-
-        // Create New Transaction
-        items.push({
-            id: Date.now(),
-            desc: desc,
-            amount: Math.round(amt * 100) / 100,
-            type: f.type.value,
-            cat: f.cat.value,
-            date: f.date.value
-        });
-
-
-        // Save and Update Dashboard
-        save();
-        render();
-
-
-        // Reset Form Fields
-        f.desc.value = "";
-        f.amt.value = "";
-
-        f.desc.focus();
-    });
-
-
-    /* =====================================================
-       13. MONTHLY BUDGET SETTINGS
-       ===================================================== */
-
-    $("setb").onclick = function () {
-        budget = Math.max(
-            0,
-            parseFloat($("budget").value) || 0
-        );
-
-        put(KB, budget);
-
-        summary();
-    };
-
-
-    /* =====================================================
-       14. SEARCH & FILTER EVENT LISTENERS
-       ===================================================== */
-
-    ["q", "ftype", "fcat"].forEach(function (i) {
-        $(i).addEventListener("input", list);
-    });
-
-
-    /* =====================================================
-       15. DARK MODE & LIGHT MODE
-       ===================================================== */
-
-    function theme(t) {
-        document.documentElement.setAttribute(
-            "data-theme",
-            t
-        );
-
-        var b = $("theme");
-
-        b.setAttribute(
-            "aria-pressed",
-            t === "dark"
-        );
-
-        b.textContent =
-            t === "dark"
-                ? "Light mode"
-                : "Dark mode";
-
-        put(KT, t);
-    }
-
-
-    // Toggle Theme
-    $("theme").onclick = function () {
-        theme(
-            document.documentElement.getAttribute("data-theme") === "dark"
-                ? "light"
-                : "dark"
-        );
-    };
-
-
-    /* =====================================================
-       16. CATEGORY DROPDOWN INITIALIZATION
-       ===================================================== */
-
-    // Transaction Category Dropdown
-    NAMES.forEach(function (c) {
-        var o = el("option", null, c);
-
-        o.value = c;
-
-        $("cat").appendChild(o);
-    });
-
-
-    // Category Filter Dropdown
-    var all = el("option", null, "All categories");
-
-    all.value = "all";
-
-    $("fcat").appendChild(all);
-
-
-    NAMES.forEach(function (c) {
-        var o = el("option", null, c);
-
-        o.value = c;
-
-        $("fcat").appendChild(o);
-    });
-
-
-    /* =====================================================
-       17. APPLICATION INITIALIZATION
-       ===================================================== */
-
-    // Load Saved Transactions
+  };
+
+  const STORAGE_ITEMS = "ledgerly:v1";
+  const STORAGE_BUDGET = "ledgerly:budget";
+  const STORAGE_THEME = "ledgerly:theme";
+
+  const $ = id => document.getElementById(id);
+
+  const money = value =>
+    new Intl.NumberFormat("en-IN", {
+      style: "currency",
+      currency: "INR",
+      maximumFractionDigits: 2
+    }).format(Number(value) || 0);
+
+  const today = () => {
+    const d = new Date();
+    const local = new Date(
+      d.getTime() - d.getTimezoneOffset() * 60000
+    );
+    return local.toISOString().slice(0, 10);
+  };
+
+  const monthKey = date => date.slice(0, 7);
+
+  const safeRead = (key, fallback) => {
     try {
-        var raw = get(K);
+      const value = localStorage.getItem(key);
+      return value === null ? fallback : JSON.parse(value);
+    } catch {
+      return fallback;
+    }
+  };
 
-        if (raw) {
-            var d = JSON.parse(raw);
+  const safeWrite = (key, value) => {
+    try {
+      localStorage.setItem(key, JSON.stringify(value));
+    } catch (error) {
+      console.error("Could not save data:", error);
+      showToast("Could not save data in this browser.");
+    }
+  };
 
-            if (Array.isArray(d)) {
-                items = d.filter(function (t) {
-                    return CATS[t.cat];
-                });
-            }
-        }
-    } catch (e) {}
+  /* =====================================
+     2. APPLICATION STATE
+  ===================================== */
 
+  let items = safeRead(STORAGE_ITEMS, []);
+  let budget = Number(safeRead(STORAGE_BUDGET, 0)) || 0;
+  let lastDeleted = null;
+  let toastTimer = null;
 
-    // Load Saved Budget
-    budget = parseFloat(get(KB)) || 0;
+  if (!Array.isArray(items)) {
+    items = [];
+  }
 
-    if (budget) {
-        $("budget").value = budget;
+  items = items.filter(item =>
+    item &&
+    typeof item.description === "string" &&
+    Number.isFinite(Number(item.amount)) &&
+    Number(item.amount) > 0 &&
+    ["income", "expense"].includes(item.type) &&
+    typeof item.date === "string"
+  );
+
+  function saveItems() {
+    safeWrite(STORAGE_ITEMS, items);
+  }
+
+  /* =====================================
+     3. DATE HELPERS
+  ===================================== */
+
+  function formatDate(date) {
+    const parsed = new Date(date + "T00:00:00");
+
+    return parsed.toLocaleDateString("en-IN", {
+      day: "numeric",
+      month: "short",
+      year: "numeric"
+    });
+  }
+
+  function getLastMonths(count) {
+    const result = [];
+    const current = new Date();
+
+    for (let i = count - 1; i >= 0; i--) {
+      const date = new Date(
+        current.getFullYear(),
+        current.getMonth() - i,
+        1
+      );
+
+      result.push({
+        key: `${date.getFullYear()}-${String(
+          date.getMonth() + 1
+        ).padStart(2, "0")}`,
+        label: date.toLocaleDateString("en-IN", {
+          month: "short"
+        })
+      });
     }
 
+    return result;
+  }
 
-    // Set Default Transaction Date
-    $("date").value = today();
+  /* =====================================
+     4. TOAST NOTIFICATION
+  ===================================== */
 
+  function showToast(message, undoAvailable = false) {
+    const toast = $("toast");
 
-    // Load Saved Theme or System Preference
-    theme(
-        get(KT) ||
-        (
-            matchMedia("(prefers-color-scheme: dark)").matches
-                ? "dark"
-                : "light"
-        )
+    $("toastMessage").textContent = message;
+    $("undoBtn").style.display =
+      undoAvailable ? "inline-block" : "none";
+
+    toast.classList.add("show");
+
+    clearTimeout(toastTimer);
+
+    toastTimer = setTimeout(() => {
+      toast.classList.remove("show");
+    }, 3500);
+  }
+
+  /* =====================================
+     5. BALANCE SUMMARY
+  ===================================== */
+
+  function summary() {
+    const totalIncome = items
+      .filter(item => item.type === "income")
+      .reduce((sum, item) => sum + Number(item.amount), 0);
+
+    const totalExpenses = items
+      .filter(item => item.type === "expense")
+      .reduce((sum, item) => sum + Number(item.amount), 0);
+
+    const currentMonth = monthKey(today());
+
+    const monthlyIncome = items
+      .filter(item =>
+        item.type === "income" &&
+        monthKey(item.date) === currentMonth
+      )
+      .reduce((sum, item) => sum + Number(item.amount), 0);
+
+    const monthlyExpenses = items
+      .filter(item =>
+        item.type === "expense" &&
+        monthKey(item.date) === currentMonth
+      )
+      .reduce((sum, item) => sum + Number(item.amount), 0);
+
+    const balance = totalIncome - totalExpenses;
+    const saved = monthlyIncome - monthlyExpenses;
+
+    $("balance").textContent = money(balance);
+    $("income").textContent = money(totalIncome);
+    $("expenses").textContent = money(totalExpenses);
+    $("saved").textContent = money(saved);
+
+    updateBudget(monthlyExpenses);
+  }
+
+  /* =====================================
+     6. MONTHLY BUDGET
+  ===================================== */
+
+  function updateBudget(monthlyExpenses) {
+    $("budgetInput").value = budget || "";
+
+    $("budgetSpent").textContent = money(monthlyExpenses);
+    $("budgetLimit").textContent = money(budget);
+
+    const progress = $("budgetProgress");
+
+    if (budget <= 0) {
+      progress.style.width = "0%";
+      progress.className = "progress-fill";
+
+      $("budgetNote").textContent =
+        "Set a budget to start tracking your spending.";
+
+      return;
+    }
+
+    const percentage = monthlyExpenses / budget * 100;
+
+    progress.style.width = `${Math.min(percentage, 100)}%`;
+
+    progress.className = "progress-fill";
+
+    if (percentage >= 100) {
+      progress.classList.add("danger");
+      $("budgetNote").textContent =
+        "You have exceeded your monthly budget.";
+    } else if (percentage >= 80) {
+      progress.classList.add("warning");
+      $("budgetNote").textContent =
+        `${percentage.toFixed(1)}% of your budget has been used.`;
+    } else {
+      $("budgetNote").textContent =
+        `${percentage.toFixed(1)}% of your budget has been used.`;
+    }
+  }
+
+  $("budgetBtn").addEventListener("click", () => {
+    const value = Number($("budgetInput").value);
+
+    if (!Number.isFinite(value) || value < 0) {
+      showToast("Enter a valid budget amount.");
+      return;
+    }
+
+    budget = value;
+
+    safeWrite(STORAGE_BUDGET, budget);
+
+    summary();
+
+    showToast("Monthly budget saved.");
+  });
+
+  /* =====================================
+     7. DONUT CHART
+  ===================================== */
+
+  function renderDonut() {
+    const totals = {};
+
+    items
+      .filter(item =>
+        item.type === "expense" &&
+        monthKey(item.date) === monthKey(today())
+      )
+      .forEach(item => {
+        totals[item.category] =
+          (totals[item.category] || 0) + Number(item.amount);
+      });
+
+    const total = Object.values(totals)
+      .reduce((sum, value) => sum + value, 0);
+
+    $("donutTotal").textContent = money(total);
+
+    const chart = $("donutChart");
+    const legend = $("categoryLegend");
+
+    if (total <= 0) {
+      chart.style.background =
+        "conic-gradient(var(--surface-soft) 0deg 360deg)";
+
+      legend.innerHTML =
+        '<p class="empty-state">No expenses this month yet.</p>';
+
+      return;
+    }
+
+    let currentAngle = 0;
+    const segments = [];
+
+    Object.entries(totals).forEach(([category, amount]) => {
+      const categoryData = CATS[category] || CATS.Other;
+
+      const angle = amount / total * 360;
+
+      segments.push(
+        `${categoryData.color} ${currentAngle}deg ${currentAngle + angle}deg`
+      );
+
+      currentAngle += angle;
+    });
+
+    chart.style.background =
+      `conic-gradient(${segments.join(", ")})`;
+
+    legend.innerHTML = Object.entries(totals)
+      .sort((a, b) => b[1] - a[1])
+      .map(([category, amount]) => {
+        const data = CATS[category] || CATS.Other;
+
+        return `
+          <div class="legend-item">
+            <div class="legend-name">
+              <span
+                class="legend-color"
+                style="background:${data.color}"
+              ></span>
+              <span>${data.emoji} ${category}</span>
+            </div>
+            <span class="legend-value">${money(amount)}</span>
+          </div>
+        `;
+      })
+      .join("");
+  }
+
+  /* =====================================
+     8. MONTHLY TREND CHART
+  ===================================== */
+
+  function renderTrend() {
+    const months = getLastMonths(6);
+
+    const totals = months.map(month => {
+      let income = 0;
+      let expense = 0;
+
+      items.forEach(item => {
+        if (monthKey(item.date) !== month.key) return;
+
+        if (item.type === "income") {
+          income += Number(item.amount);
+        } else {
+          expense += Number(item.amount);
+        }
+      });
+
+      return {
+        ...month,
+        income,
+        expense
+      };
+    });
+
+    const maxValue = Math.max(
+      1,
+      ...totals.map(item =>
+        Math.max(item.income, item.expense)
+      )
     );
 
+    $("trendChart").innerHTML = totals.map(item => {
+      const incomeHeight =
+        item.income / maxValue * 100;
 
-    // Initialize Application Data
-    if (get(K) === null) {
-        samples();
-    } else {
-        render();
+      const expenseHeight =
+        item.expense / maxValue * 100;
+
+      return `
+        <div class="trend-month">
+          <div class="bar-area">
+            <div
+              class="bar income-bar"
+              style="height:${Math.max(incomeHeight, 2)}%"
+              title="Income: ${money(item.income)}"
+            ></div>
+
+            <div
+              class="bar expense-bar"
+              style="height:${Math.max(expenseHeight, 2)}%"
+              title="Expenses: ${money(item.expense)}"
+            ></div>
+          </div>
+
+          <span class="month-label">${item.label}</span>
+        </div>
+      `;
+    }).join("");
+  }
+
+  /* =====================================
+     9. TRANSACTION LIST
+  ===================================== */
+
+  function renderTransactions() {
+    const search = $("searchInput").value
+      .trim()
+      .toLowerCase();
+
+    const type = $("typeFilter").value;
+    const category = $("categoryFilter").value;
+
+    const filtered = items
+      .filter(item => {
+        const matchesSearch =
+          item.description.toLowerCase().includes(search);
+
+        const matchesType =
+          type === "all" || item.type === type;
+
+        const matchesCategory =
+          category === "all" || item.category === category;
+
+        return (
+          matchesSearch &&
+          matchesType &&
+          matchesCategory
+        );
+      })
+      .sort((a, b) => {
+        const dateCompare = b.date.localeCompare(a.date);
+
+        if (dateCompare !== 0) return dateCompare;
+
+        return Number(b.createdAt || 0) -
+          Number(a.createdAt || 0);
+      });
+
+    const list = $("transactionList");
+
+    if (filtered.length === 0) {
+      list.innerHTML = `
+        <div class="empty-state">
+          <div style="font-size:30px;margin-bottom:10px">📭</div>
+          <strong>No transactions found</strong>
+          <p>Try changing your search or filters.</p>
+        </div>
+      `;
+
+      return;
     }
+
+    list.innerHTML = filtered.map(item => {
+      const data = CATS[item.category] || CATS.Other;
+
+      const sign =
+        item.type === "income" ? "+" : "−";
+
+      const amountClass =
+        item.type === "income"
+          ? "income-amount"
+          : "expense-amount";
+
+      return `
+        <article class="transaction-item">
+          <div class="transaction-left">
+            <div class="transaction-icon">
+              ${data.emoji}
+            </div>
+
+            <div class="transaction-info">
+              <strong>${escapeHTML(item.description)}</strong>
+              <span>
+                ${escapeHTML(item.category)} · ${formatDate(item.date)}
+              </span>
+            </div>
+          </div>
+
+          <div class="transaction-right">
+            <span class="transaction-amount ${amountClass}">
+              ${sign}${money(item.amount)}
+            </span>
+
+            <button
+              class="delete-btn"
+              type="button"
+              data-delete="${escapeHTML(item.id)}"
+              aria-label="Delete transaction"
+              title="Delete transaction"
+            >×</button>
+          </div>
+        </article>
+      `;
+    }).join("");
+  }
+
+  /* =====================================
+     10. HTML ESCAPING
+  ===================================== */
+
+  function escapeHTML(value) {
+    return String(value).replace(/[&<>"']/g, character => {
+      const entities = {
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+      };
+
+      return entities[character];
+    });
+  }
+
+  /* =====================================
+     11. DELETE TRANSACTION
+  ===================================== */
+
+  $("transactionList").addEventListener("click", event => {
+    const button = event.target.closest("[data-delete]");
+
+    if (!button) return;
+
+    const id = button.dataset.delete;
+
+    const index = items.findIndex(item => item.id === id);
+
+    if (index === -1) return;
+
+    lastDeleted = {
+      item: items[index],
+      index
+    };
+
+    items.splice(index, 1);
+
+    saveItems();
+    render();
+
+    showToast("Transaction deleted.", true);
+  });
+
+  /* =====================================
+     12. UNDO DELETE
+  ===================================== */
+
+  $("undoBtn").addEventListener("click", () => {
+    if (!lastDeleted) return;
+
+    const { item, index } = lastDeleted;
+
+    if (!items.some(existing => existing.id === item.id)) {
+      items.splice(
+        Math.min(index, items.length),
+        0,
+        item
+      );
+    }
+
+    lastDeleted = null;
+
+    saveItems();
+    render();
+
+    $("toast").classList.remove("show");
+
+    showToast("Transaction restored.");
+  });
+
+  /* =====================================
+     13. ADD TRANSACTION
+  ===================================== */
+
+  $("transactionForm").addEventListener("submit", event => {
+    event.preventDefault();
+
+    const type = document.querySelector(
+      'input[name="type"]:checked'
+    ).value;
+
+    const description = $("description").value.trim();
+    const amount = Number($("amount").value);
+    const date = $("date").value;
+    const category = $("category").value;
+
+    const error = $("formError");
+
+    error.textContent = "";
+
+    if (!description) {
+      error.textContent = "Enter a description.";
+      return;
+    }
+
+    if (!Number.isFinite(amount) || amount <= 0) {
+      error.textContent = "Enter an amount greater than zero.";
+      return;
+    }
+
+    if (!date || Number.isNaN(Date.parse(date))) {
+      error.textContent = "Choose a valid date.";
+      return;
+    }
+
+    const transaction = {
+      id: createId(),
+      type,
+      description,
+      amount,
+      date,
+      category,
+      createdAt: Date.now()
+    };
+
+    items.push(transaction);
+
+    saveItems();
+
+    $("transactionForm").reset();
+    $("date").value = today();
+
+    $("formError").textContent = "";
+
+    render();
+
+    showToast("Transaction added successfully.");
+  });
+
+  function createId() {
+    if (window.crypto && crypto.randomUUID) {
+      return crypto.randomUUID();
+    }
+
+    return `${Date.now()}-${Math.random()
+      .toString(36).slice(2)}`;
+  }
+
+  /* =====================================
+     14. SEARCH AND FILTERS
+  ===================================== */
+
+  $("searchInput").addEventListener(
+    "input",
+    renderTransactions
+  );
+
+  $("typeFilter").addEventListener(
+    "change",
+    renderTransactions
+  );
+
+  $("categoryFilter").addEventListener(
+    "change",
+    renderTransactions
+  );
+
+  /* =====================================
+     15. DARK MODE
+  ===================================== */
+
+  function setTheme(theme) {
+    const dark = theme === "dark";
+
+    document.body.classList.toggle("dark", dark);
+
+    $("themeIcon").textContent = dark ? "☀️" : "🌙";
+
+    $("themeText").textContent =
+      dark ? "Light mode" : "Dark mode";
+
+    safeWrite(STORAGE_THEME, theme);
+  }
+
+  $("themeBtn").addEventListener("click", () => {
+    const isDark =
+      document.body.classList.contains("dark");
+
+    setTheme(isDark ? "light" : "dark");
+  });
+
+  /* =====================================
+     16. MAIN RENDER
+  ===================================== */
+
+  function render() {
+    summary();
+    renderDonut();
+    renderTrend();
+    renderTransactions();
+  }
+
+
+/* =====================================
+   SAMPLE TRANSACTIONS
+===================================== */
+
+function addSampleTransactions() {
+  // Don't add duplicates if transactions already exist
+  if (items.length > 0) return;
+
+  const currentDate = new Date();
+
+  function dateAgo(days) {
+    const date = new Date(currentDate);
+    date.setDate(date.getDate() - days);
+
+    const local = new Date(
+      date.getTime() - date.getTimezoneOffset() * 60000
+    );
+
+    return local.toISOString().slice(0, 10);
+  }
+
+  const samples = [
+    {
+      type: "income",
+      description: "Monthly Salary",
+      amount: 45000,
+      category: "Salary",
+      date: dateAgo(1)
+    },
+    {
+      type: "expense",
+      description: "Grocery Shopping",
+      amount: 2500,
+      category: "Food",
+      date: dateAgo(1)
+    },
+    {
+      type: "expense",
+      description: "Electricity Bill",
+      amount: 1800,
+      category: "Bills",
+      date: dateAgo(2)
+    },
+    {
+      type: "expense",
+      description: "Monthly Rent",
+      amount: 12000,
+      category: "Rent",
+      date: dateAgo(3)
+    },
+    {
+      type: "expense",
+      description: "Petrol",
+      amount: 1500,
+      category: "Transport",
+      date: dateAgo(4)
+    },
+    {
+      type: "expense",
+      description: "Shopping Mall",
+      amount: 3200,
+      category: "Shopping",
+      date: dateAgo(5)
+    },
+    {
+      type: "income",
+      description: "Freelance Project",
+      amount: 8000,
+      category: "Salary",
+      date: dateAgo(8)
+    },
+    {
+      type: "expense",
+      description: "Restaurant Dinner",
+      amount: 950,
+      category: "Food",
+      date: dateAgo(9)
+    },
+    {
+      type: "expense",
+      description: "Doctor Appointment",
+      amount: 700,
+      category: "Health",
+      date: dateAgo(11)
+    },
+    {
+      type: "expense",
+      description: "Bus and Train",
+      amount: 450,
+      category: "Transport",
+      date: dateAgo(13)
+    },
+    {
+      type: "expense",
+      description: "Internet Recharge",
+      amount: 799,
+      category: "Bills",
+      date: dateAgo(16)
+    },
+    {
+      type: "expense",
+      description: "Movie Tickets",
+      amount: 600,
+      category: "Other",
+      date: dateAgo(20)
+    }
+  ];
+
+  items = samples.map(item => ({
+    ...item,
+    id: createId(),
+    createdAt: Date.now()
+  }));
+
+  saveItems();
+}
+
+
+  /* =====================================
+     17. INITIALIZATION
+  ===================================== */
+
+
+function initialize() {
+  $("date").value = today();
+
+  const savedTheme = safeRead(STORAGE_THEME, "light");
+
+  setTheme(savedTheme === "dark" ? "dark" : "light");
+
+  $("budgetInput").value = budget || "";
+
+  // Add demo transactions only when the tracker is empty
+  addSampleTransactions();
+
+  // Set a default budget if none exists
+  if (budget === 0 && items.length > 0) {
+    budget = 30000;
+    safeWrite(STORAGE_BUDGET, budget);
+  }
+
+  render();
+}
+
+initialize();
+
 
 })();
