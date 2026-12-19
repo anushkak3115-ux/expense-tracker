@@ -1,0 +1,1114 @@
+
+/* =========================================================
+   LEDGERLY – EXPENSE TRACKER
+   Main Stylesheet
+   ========================================================= */
+
+
+/* =========================================================
+   1. ROOT VARIABLES & THEME COLORS
+   ========================================================= */
+
+:root {
+    /* Primary Colors */
+    --mocha: #8a5f4b;
+    --blue: #a7d8e8;
+
+    /* Background & Surface */
+    --bg: #f2f0ea;
+    --surface: #fffdf9;
+
+    /* Text Colors */
+    --text: #2b2622;
+    --muted: #665d54;
+    --on-accent: #fff;
+
+    /* Border & Grid */
+    --line: #d9d4c9;
+    --grid: rgba(138, 95, 75, 0.08);
+
+    /* Status Colors */
+    --income: #2f6f5e;
+    --expense: #a14a3b;
+    --ok: #2f6f5e;
+    --warn: #b7791f;
+
+    /* Typography */
+    --head: "Montserrat", system-ui, sans-serif;
+    --body: "Roboto", system-ui, sans-serif;
+
+    /* Responsive Font Sizes */
+    --step-0: clamp(1rem, 0.95rem + 0.25vw, 1.125rem);
+    --step-1: clamp(1.25rem, 1.1rem + 0.7vw, 1.6rem);
+    --step-3: clamp(2.2rem, 1.5rem + 3.4vw, 4rem);
+
+    /* Browser Settings */
+    color-scheme: light;
+    box-sizing: border-box;
+
+    /* Safe Area */
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+
+/* =========================================================
+   2. DARK MODE THEME
+   ========================================================= */
+
+/* Automatic Dark Mode */
+
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+        --bg: #1c1a18;
+        --surface: #27231f;
+        --text: #f2f0ea;
+        --muted: #b9b1a6;
+        --line: #40392f;
+
+        --mocha: #d2a690;
+        --on-accent: #1c1a18;
+
+        --income: #7cc7b0;
+        --expense: #ec9a88;
+
+        --grid: rgba(167, 216, 232, 0.06);
+
+        --ok: #7cc7b0;
+        --warn: #e7b25c;
+
+        color-scheme: dark;
+    }
+}
+
+
+/* Manual Dark Mode */
+
+:root[data-theme="dark"] {
+    --bg: #1c1a18;
+    --surface: #27231f;
+    --text: #f2f0ea;
+    --muted: #b9b1a6;
+    --line: #40392f;
+
+    --mocha: #d2a690;
+    --on-accent: #1c1a18;
+
+    --income: #7cc7b0;
+    --expense: #ec9a88;
+
+    --grid: rgba(167, 216, 232, 0.06);
+
+    --ok: #7cc7b0;
+    --warn: #e7b25c;
+
+    color-scheme: dark;
+}
+
+
+/* =========================================================
+   3. GLOBAL RESET & BASE STYLES
+   ========================================================= */
+
+html {
+    scroll-padding-top: env(safe-area-inset-top, 0px);
+}
+
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    background-color: var(--bg);
+    color: var(--text);
+
+    background-image:
+        linear-gradient(var(--grid) 1px, transparent 1px),
+        linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+
+    background-size: 32px 32px;
+
+    font: 400 var(--step-0) / 1.55 var(--body);
+}
+
+h1,
+h2 {
+    font-family: var(--head);
+    font-weight: 700;
+    line-height: 1.2;
+    margin: 0;
+}
+
+button,
+input,
+select {
+    font: inherit;
+    color: inherit;
+}
+
+
+/* =========================================================
+   4. ACCESSIBILITY & FOCUS STATES
+   ========================================================= */
+
+:focus-visible {
+    outline: 3px solid var(--mocha);
+    outline-offset: 2px;
+}
+
+.skip {
+    position: absolute;
+    left: -999px;
+}
+
+.skip:focus {
+    left: 1rem;
+    top: 1rem;
+
+    background: var(--surface);
+    padding: 0.5rem 1rem;
+
+    z-index: 9;
+}
+
+.sr {
+    position: absolute;
+    left: -999px;
+}
+
+
+/* =========================================================
+   5. MAIN LAYOUT & HEADER
+   ========================================================= */
+
+/* Main Container */
+
+.wrap {
+    max-width: 76rem;
+    margin-inline: auto;
+    padding: 1rem;
+}
+
+/* Header */
+
+.top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+
+    gap: 1rem;
+    padding-block: 0.5rem 1rem;
+}
+
+.top h1 {
+    font-size: var(--step-1);
+}
+
+.top p {
+    margin: 0;
+    color: var(--muted);
+    font-size: 0.9rem;
+}
+
+/* Dashboard Layout */
+
+.layout {
+    display: grid;
+    gap: 1rem;
+}
+
+
+/* =========================================================
+   6. BUTTON STYLES
+   ========================================================= */
+
+.btn {
+    min-height: 44px;
+    padding: 0.55rem 1.1rem;
+
+    border-radius: 8px;
+    border: 1.5px solid var(--mocha);
+
+    background: var(--mocha);
+    color: var(--on-accent);
+
+    font-weight: 500;
+    cursor: pointer;
+}
+
+/* Outline Button */
+
+.btn.ghost {
+    background: transparent;
+    color: var(--mocha);
+}
+
+/* Button Hover */
+
+.btn:hover {
+    filter: brightness(1.08);
+}
+
+
+/* =========================================================
+   7. PANEL & CARD STYLES
+   ========================================================= */
+
+.panel {
+    min-width: 0;
+
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+
+    padding: 1.1rem;
+}
+
+.panel h2 {
+    font-size: 1.05rem;
+    margin-bottom: 0.9rem;
+}
+
+
+/* =========================================================
+   8. BALANCE OVERVIEW / HERO SECTION
+   ========================================================= */
+
+.hero {
+    position: relative;
+    overflow: hidden;
+
+    background: linear-gradient(
+        135deg,
+        #a7d8e8 0%,
+        #cfe8ef 55%,
+        #e9dfd4 100%
+    );
+
+    color: #1f2a2e;
+    border: 0;
+}
+
+/* Hero Background Grid */
+
+.hero::after {
+    content: "";
+
+    position: absolute;
+    inset: 0;
+
+    background-image:
+        linear-gradient(
+            rgba(31, 42, 46, 0.07) 1px,
+            transparent 1px
+        ),
+        linear-gradient(
+            90deg,
+            rgba(31, 42, 46, 0.07) 1px,
+            transparent 1px
+        );
+
+    background-size: 24px 24px;
+
+    -webkit-mask-image: linear-gradient(
+        120deg,
+        transparent 30%,
+        #000
+    );
+
+    mask-image: linear-gradient(
+        120deg,
+        transparent 30%,
+        #000
+    );
+
+    pointer-events: none;
+}
+
+/* Hero Content */
+
+.hero > * {
+    position: relative;
+    z-index: 1;
+}
+
+.hero p {
+    margin: 0;
+}
+
+.hero .label {
+    font-weight: 500;
+}
+
+/* Balance Amount */
+
+.hero .amount {
+    font: 700 var(--step-3) / 1.1 var(--head);
+
+    margin-block: 0.2rem 0.9rem;
+
+    overflow-wrap: anywhere;
+}
+
+/* Financial Statistics */
+
+.stats {
+    display: flex;
+    flex-wrap: wrap;
+
+    gap: 2rem;
+    margin: 0;
+}
+
+.stats dt {
+    font-size: 0.85rem;
+}
+
+.stats dd {
+    margin: 0;
+    font: 700 1.2rem var(--head);
+}
+
+
+/* =========================================================
+   9. TRANSACTION FORM
+   ========================================================= */
+
+form {
+    display: grid;
+    gap: 0.8rem;
+}
+
+/* Transaction Type Selector */
+
+.seg {
+    display: flex;
+
+    border: 1.5px solid var(--mocha);
+    border-radius: 8px;
+
+    overflow: hidden;
+    padding: 0;
+    margin: 0;
+}
+
+.seg legend {
+    position: absolute;
+
+    width: 1px;
+    height: 1px;
+
+    overflow: hidden;
+    clip-path: inset(50%);
+}
+
+.seg label {
+    position: relative;
+    flex: 1;
+
+    min-height: 44px;
+    padding: 0.6rem;
+
+    text-align: center;
+    font-weight: 500;
+
+    cursor: pointer;
+}
+
+/* Hide Radio Inputs */
+
+.seg input {
+    position: absolute;
+    opacity: 0;
+}
+
+/* Selected Transaction Type */
+
+.seg label:has(input:checked) {
+    background: var(--mocha);
+    color: var(--on-accent);
+    font-weight: 700;
+}
+
+/* Radio Focus State */
+
+.seg label:has(input:focus-visible) {
+    outline: 3px solid var(--mocha);
+    outline-offset: -3px;
+}
+
+
+/* =========================================================
+   10. FORM FIELDS & INPUTS
+   ========================================================= */
+
+.field {
+    display: grid;
+    gap: 0.3rem;
+}
+
+.field label {
+    font-weight: 500;
+    font-size: 0.95rem;
+}
+
+/* Input Fields */
+
+.field input,
+.field select,
+.toolbar select,
+.toolbar input {
+    min-height: 44px;
+    padding: 0.5rem 0.7rem;
+
+    border: 1.5px solid var(--line);
+    border-radius: 8px;
+
+    background: var(--bg);
+}
+
+/* Input Focus */
+
+.field input:focus,
+.field select:focus,
+.toolbar input:focus {
+    border-color: var(--mocha);
+}
+
+/* Amount and Date Row */
+
+.row2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.8rem;
+}
+
+/* Form Error Message */
+
+.err {
+    color: var(--expense);
+
+    min-height: 1.3em;
+    margin: 0;
+
+    font-size: 0.9rem;
+}
+
+
+/* =========================================================
+   11. MONTHLY BUDGET SECTION
+   ========================================================= */
+
+/* Budget Progress Bar */
+
+.meter {
+    height: 14px;
+
+    border-radius: 99px;
+    border: 1px solid var(--line);
+
+    background: var(--bg);
+
+    overflow: hidden;
+    margin-block: 0.6rem;
+}
+
+/* Progress Fill */
+
+.meter i {
+    display: block;
+
+    height: 100%;
+    width: 0;
+
+    background: var(--ok);
+
+    transition:
+        width 0.6s ease,
+        background 0.3s;
+}
+
+/* Budget Input Row */
+
+.budget-row {
+    display: flex;
+    align-items: end;
+    gap: 0.6rem;
+}
+
+.budget-row .field {
+    flex: 1;
+}
+
+/* Budget Description */
+
+#bnote {
+    margin: 0.2rem 0 0;
+
+    font-size: 0.92rem;
+    color: var(--muted);
+}
+
+
+/* =========================================================
+   12. CHARTS SECTION
+   ========================================================= */
+
+.charts {
+    display: grid;
+    gap: 1rem;
+}
+
+
+/* =========================================================
+   13. DONUT CHART
+   ========================================================= */
+
+/* Chart Wrapper */
+
+.donut-wrap {
+    display: grid;
+
+    gap: 1rem;
+
+    align-items: center;
+    justify-items: center;
+}
+
+/* Donut Container */
+
+.donut {
+    position: relative;
+
+    width: min(220px, 70vw);
+    aspect-ratio: 1;
+}
+
+/* SVG Chart */
+
+.donut svg {
+    width: 100%;
+    height: 100%;
+
+    transform: rotate(-90deg);
+}
+
+/* SVG Segments */
+
+.donut circle {
+    fill: none;
+    stroke-width: 5.5;
+
+    transition:
+        stroke-dasharray 0.6s ease,
+        stroke-dashoffset 0.6s ease;
+}
+
+/* Donut Center Content */
+
+.donut .center {
+    position: absolute;
+    inset: 0;
+
+    display: grid;
+    place-content: center;
+
+    text-align: center;
+}
+
+.donut .center b {
+    font: 700 1.15rem var(--head);
+}
+
+.donut .center span {
+    font-size: 0.82rem;
+    color: var(--muted);
+}
+
+
+/* =========================================================
+   14. DONUT CHART LEGEND
+   ========================================================= */
+
+.legend {
+    display: grid;
+    gap: 0.45rem;
+
+    width: 100%;
+
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.legend li {
+    display: flex;
+    justify-content: space-between;
+
+    gap: 0.8rem;
+    font-size: 0.95rem;
+}
+
+.legend i {
+    display: inline-block;
+
+    width: 0.8rem;
+    height: 0.8rem;
+
+    border-radius: 3px;
+    margin-right: 0.5rem;
+}
+
+
+/* =========================================================
+   15. SIX-MONTH INCOME & EXPENSE TREND
+   ========================================================= */
+
+/* Trend Chart Container */
+
+.trend {
+    display: flex;
+    align-items: end;
+
+    gap: 0.4rem;
+
+    height: 170px;
+    padding-top: 0.5rem;
+
+    border-bottom: 2px solid var(--line);
+}
+
+/* Individual Month */
+
+.mon {
+    flex: 1;
+
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: end;
+
+    height: 100%;
+    gap: 0.3rem;
+
+    min-width: 0;
+}
+
+/* Bar Pair */
+
+.pair {
+    display: flex;
+    align-items: end;
+
+    gap: 3px;
+
+    height: calc(100% - 1.4rem);
+    width: 100%;
+
+    justify-content: center;
+}
+
+/* Chart Bars */
+
+.pair b {
+    width: min(18px, 40%);
+
+    min-height: 2px;
+
+    border-radius: 4px 4px 0 0;
+
+    transition: height 0.6s ease;
+}
+
+/* Income Bar */
+
+.pair .in {
+    background: var(--blue);
+}
+
+/* Expense Bar */
+
+.pair .out {
+    background: var(--mocha);
+}
+
+/* Month Labels */
+
+.mon span {
+    font-size: 0.78rem;
+    color: var(--muted);
+}
+
+/* Chart Legend */
+
+.key {
+    display: flex;
+    gap: 1rem;
+
+    margin-top: 0.6rem;
+
+    font-size: 0.85rem;
+    color: var(--muted);
+}
+
+.key i {
+    display: inline-block;
+
+    width: 0.8rem;
+    height: 0.8rem;
+
+    border-radius: 3px;
+
+    margin-right: 0.4rem;
+    vertical-align: -1px;
+}
+
+
+/* =========================================================
+   16. TRANSACTION HISTORY
+   ========================================================= */
+
+/* Search & Filter Toolbar */
+
+.toolbar {
+    display: flex;
+    flex-wrap: wrap;
+
+    gap: 0.6rem;
+    margin-bottom: 0.9rem;
+}
+
+.toolbar input {
+    flex: 2 1 12rem;
+}
+
+.toolbar select {
+    flex: 1 1 8rem;
+}
+
+
+/* =========================================================
+   17. TRANSACTION LIST
+   ========================================================= */
+
+.list {
+    display: grid;
+    gap: 0.6rem;
+
+    list-style: none;
+    margin: 0;
+    padding: 0;
+
+    container-type: inline-size;
+}
+
+/* Individual Transaction */
+
+.item {
+    display: grid;
+
+    grid-template-columns: auto 1fr auto;
+
+    align-items: center;
+
+    gap: 0.1rem 0.8rem;
+
+    padding: 0.7rem 0.8rem;
+
+    border: 1px solid var(--line);
+    border-radius: 10px;
+}
+
+/* Transaction Icon */
+
+.ico {
+    grid-row: span 2;
+
+    width: 2.6rem;
+    height: 2.6rem;
+
+    border-radius: 50%;
+
+    display: grid;
+    place-items: center;
+
+    font-size: 1.25rem;
+}
+
+/* Transaction Name */
+
+.item .name {
+    font-weight: 500;
+    overflow-wrap: anywhere;
+}
+
+/* Transaction Details */
+
+.item .sub {
+    color: var(--muted);
+    font-size: 0.88rem;
+}
+
+/* Transaction Amount */
+
+.item .val {
+    font: 700 1.05rem var(--head);
+    text-align: right;
+}
+
+/* Expense Amount */
+
+.item.expense .val {
+    color: var(--expense);
+}
+
+/* Income Amount */
+
+.item.income .val {
+    color: var(--income);
+}
+
+/* Delete Button */
+
+.del {
+    grid-column: 3;
+    justify-self: end;
+
+    min-height: 44px;
+    min-width: 44px;
+
+    background: none;
+    border: 0;
+
+    color: var(--muted);
+
+    cursor: pointer;
+    text-decoration: underline;
+}
+
+.del:hover {
+    color: var(--expense);
+}
+
+
+/* =========================================================
+   18. TRANSACTION LIST CONTAINER QUERIES
+   ========================================================= */
+
+@container (min-width: 34rem) {
+    .item {
+        grid-template-columns: auto 1fr auto auto;
+    }
+
+    .ico {
+        grid-row: auto;
+    }
+
+    .del {
+        grid-column: auto;
+    }
+}
+
+
+/* =========================================================
+   19. EMPTY STATE
+   ========================================================= */
+
+.empty {
+    text-align: center;
+
+    padding: 1.5rem 1rem;
+
+    color: var(--muted);
+}
+
+.empty .btn {
+    margin-top: 0.8rem;
+}
+
+
+/* =========================================================
+   20. TOAST NOTIFICATION & UNDO
+   ========================================================= */
+
+.toast {
+    position: fixed;
+
+    left: 50%;
+    bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+
+    transform: translate(-50%, 150%);
+
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+
+    max-width: 92vw;
+
+    padding: 0.6rem 0.6rem 0.6rem 1.1rem;
+
+    background: var(--text);
+    color: var(--bg);
+
+    border-radius: 99px;
+
+    transition: transform 0.3s;
+
+    z-index: 9;
+}
+
+/* Visible Toast */
+
+.toast.show {
+    transform: translate(-50%, 0);
+}
+
+/* Undo Button */
+
+.toast button {
+    min-height: 36px;
+
+    padding: 0.45rem 0.9rem;
+
+    background: var(--bg);
+    color: var(--text);
+
+    border: 0;
+    border-radius: 99px;
+
+    cursor: pointer;
+    font-weight: 500;
+}
+
+
+/* =========================================================
+   21. TABLET RESPONSIVE DESIGN
+   ========================================================= */
+
+@media (min-width: 768px) {
+
+    /* Main Container */
+
+    .wrap {
+        padding: 1.5rem;
+    }
+
+    /* Dashboard Grid */
+
+    .layout {
+        grid-template-columns: 1fr 1fr;
+    }
+
+    /* Full Width Sections */
+
+    .hero,
+    .history {
+        grid-column: 1 / -1;
+    }
+
+    /* Donut Chart Layout */
+
+    .donut-wrap {
+        grid-template-columns: auto 1fr;
+    }
+
+}
+
+
+/* =========================================================
+   22. DESKTOP RESPONSIVE DESIGN
+   ========================================================= */
+
+@media (min-width: 1024px) {
+
+    /* Main Dashboard */
+
+    .layout {
+        grid-template-columns:
+            minmax(0, 4fr)
+            minmax(0, 8fr);
+
+        align-items: start;
+    }
+
+    /* Sidebar */
+
+    .side {
+        grid-column: 1;
+
+        display: grid;
+        gap: 1rem;
+    }
+
+    /* Main Dashboard Content */
+
+    .main2 {
+        grid-column: 2;
+
+        display: grid;
+        gap: 1rem;
+    }
+
+    /* Transaction History */
+
+    .history {
+        grid-column: 2;
+    }
+
+    /* Side-by-Side Charts */
+
+    .charts {
+        grid-template-columns: 1fr 1fr;
+    }
+
+    /* Donut Chart Alignment */
+
+    .donut-wrap {
+        grid-template-columns: 1fr;
+    }
+
+}
+
+
+/* =========================================================
+   23. LAYOUT DISPLAY CONTROL
+   ========================================================= */
+
+/* Default Layout */
+
+.side,
+.main2 {
+    display: contents;
+}
+
+/* Desktop Layout */
+
+@media (min-width: 1024px) {
+
+    .side,
+    .main2 {
+        display: grid;
+    }
+
+}
+
+
+/* =========================================================
+   24. REDUCED MOTION ACCESSIBILITY
+   ========================================================= */
+
+@media (prefers-reduced-motion: reduce) {
+
+    * {
+        transition: none !important;
+    }
+
+}
+
+
+/* =========================================================
+   END OF LEDGERLY STYLESHEET
+   ========================================================= */

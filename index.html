@@ -1,0 +1,402 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+
+    <title>Ledgerly – Expense Tracker</title>
+
+    <meta
+        name="description"
+        content="Ledgerly is a responsive expense tracker and budget app. Track income, expenses, budgets, and spending trends.">
+
+    <meta
+        name="claude:search"
+        content="Ledgerly is a responsive expense tracker and budget app.
+                Add income and expenses, see a donut chart of spending by category,
+                a six month income versus expense trend, a monthly budget meter,
+                search, filters and undo. Mocha, soft blue and moonlit grey blueprint style.
+                Entries save in the browser. Similar to a personal finance dashboard.">
+
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+
+    <link
+        href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;700&family=Roboto:wght@400;500&display=swap"
+        rel="stylesheet">
+
+    <!-- Main Stylesheet -->
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+    <!-- Skip Navigation -->
+    <a class="skip" href="#main">Skip to content</a>
+
+    <div class="wrap">
+
+        <!-- ================= HEADER ================= -->
+        <header class="top">
+
+            <div class="brand">
+                <h1>Ledgerly</h1>
+                <p>Track every rupee, one entry at a time.</p>
+            </div>
+
+            <button
+                class="btn ghost"
+                id="theme"
+                type="button"
+                aria-pressed="false">
+                Dark mode
+            </button>
+
+        </header>
+
+
+        <!-- ================= MAIN CONTENT ================= -->
+        <main id="main" class="layout">
+
+            <!-- ================= BALANCE OVERVIEW ================= -->
+            <section class="panel hero" aria-labelledby="bal-h">
+
+                <h2
+                    id="bal-h"
+                    class="label"
+                    style="font-size: .95rem; font-weight: 500; margin: 0;">
+                    Current balance
+                </h2>
+
+                <p class="amount" id="balance" aria-live="polite">
+                  ₹0
+                </p>
+
+                <dl class="stats">
+
+                    <div>
+                        <dt>Total income</dt>
+                        <dd id="income">₹0</dd>
+                    </div>
+
+                    <div>
+                        <dt>Total expenses</dt>
+                        <dd id="expense">₹0</dd>
+                    </div>
+
+                    <div>
+                        <dt>Saved this month</dt>
+                        <dd id="saved">₹0</dd>
+                    </div>
+
+                </dl>
+
+            </section>
+
+
+            <!-- ================= SIDEBAR ================= -->
+            <div class="side">
+
+                <!-- Add Transaction -->
+                <section class="panel" aria-labelledby="add-h">
+
+                    <h2 id="add-h">Add a transaction</h2>
+
+                    <form id="form" novalidate>
+
+                        <!-- Transaction Type -->
+                        <fieldset class="seg">
+
+                            <legend>Transaction type</legend>
+
+                            <label>
+                                <input
+                                    type="radio"
+                                    name="type"
+                                    value="expense"
+                                    checked>
+                                Expense
+                            </label>
+
+                            <label>
+                                <input
+                                    type="radio"
+                                    name="type"
+                                    value="income">
+                                Income
+                            </label>
+
+                        </fieldset>
+
+
+                        <!-- Description -->
+                        <div class="field">
+
+                            <label for="desc">Description</label>
+
+                            <input
+                                id="desc"
+                                name="desc"
+                                type="text"
+                                maxlength="60"
+                                placeholder="e.g. Auto fare"
+                                autocomplete="off">
+                        </div>
+
+
+                        <!-- Amount and Date -->
+                        <div class="row2">
+
+                            <div class="field">
+
+                                <label for="amt">Amount (₹)</label>
+
+                                <input
+                                    id="amt"
+                                    name="amt"
+                                    type="number"
+                                    min="0.01"
+                                    step="0.01"
+                                    inputmode="decimal"
+                                    placeholder="0.00">
+                            </div>
+
+                            <div class="field">
+
+                                <label for="date">Date</label>
+
+                                <input
+                                    id="date"
+                                    name="date"
+                                    type="date"
+                                >
+
+                            </div>
+
+                        </div>
+
+
+                        <!-- Category -->
+                        <div class="field">
+
+                            <label for="cat">Category</label>
+
+                            <select id="cat" name="cat"></select>
+
+                        </div>
+
+
+                        <!-- Validation Message -->
+                        <p class="err" id="err" role="alert"></p>
+
+
+                        <!-- Submit -->
+                        <button class="btn" type="submit">
+                            Add transaction
+                        </button>
+
+                    </form>
+
+                </section>
+
+
+                <!-- Monthly Budget -->
+                <section class="panel" aria-labelledby="bud-h">
+
+                    <h2 id="bud-h">Monthly budget</h2>
+
+                    <div class="budget-row">
+
+                        <div class="field">
+
+                            <label for="budget">Limit (₹)</label>
+
+                            <input
+                                id="budget"
+                                type="number"
+                                min="0"
+                                step="100"
+                                inputmode="numeric"
+                                placeholder="e.g. 25000"
+                            >
+
+                        </div>
+
+                        <button
+                            class="btn ghost"
+                            id="setb"
+                            type="button"
+                        >
+                            Set
+                        </button>
+
+                    </div>
+
+
+                    <!-- Budget Progress -->
+                    <div
+                        class="meter"
+                        role="progressbar"
+                        aria-label="Budget used this month"
+                        aria-valuemin="0"
+                        aria-valuemax="100"
+                        aria-valuenow="0"
+                        id="meter"
+                    >
+                        <i id="mfill"></i>
+                    </div>
+
+                    <p id="bnote">
+                        Set a limit to see how much of it you have used this month.
+                    </p>
+
+                </section>
+
+            </div>
+
+
+            <!-- ================= DASHBOARD CONTENT ================= -->
+            <div class="main2">
+
+                <!-- ================= CHARTS ================= -->
+                <div class="charts">
+
+                    <!-- Spending Distribution -->
+                    <section class="panel" aria-labelledby="br-h">
+
+                        <h2 id="br-h">Where your money goes</h2>
+
+                        <div class="donut-wrap">
+
+                            <div class="donut">
+
+                                <svg
+                                    viewBox="0 0 42 42"
+                                    id="donut"
+                                    aria-hidden="true"
+                                ></svg>
+
+                                <div class="center">
+
+                                    <b id="dtotal">₹0</b>
+                                    <span>spent</span>
+
+                                </div>
+
+                            </div>
+
+                            <ul class="legend" id="legend"></ul>
+
+                        </div>
+
+                    </section>
+
+
+                    <!-- Six-Month Financial Trend -->
+                    <section class="panel" aria-labelledby="tr-h">
+
+                        <h2 id="tr-h">Last six months</h2>
+
+                        <div
+                            class="trend"
+                            id="trend"
+                            role="img"
+                            aria-label="Income and expenses by month"
+                        ></div>
+
+                        <div class="key">
+
+                            <span>
+                                <i style="background: var(--blue);"></i>
+                                Income
+                            </span>
+
+                            <span>
+                                <i style="background: var(--mocha);"></i>
+                                Expenses
+                            </span>
+
+                        </div>
+
+                    </section>
+
+                </div>
+
+
+                <!-- ================= TRANSACTION HISTORY ================= -->
+                <section
+                    class="panel history"
+                    aria-labelledby="hi-h"
+                >
+
+                    <h2 id="hi-h">Transactions</h2>
+
+
+                    <!-- Search and Filters -->
+                    <div class="toolbar">
+
+                        <label class="sr" for="q">
+                            Search transactions
+                        </label>
+
+                        <input
+                            id="q"
+                            type="search"
+                            placeholder="Search by description"
+                        >
+
+
+                        <label class="sr" for="ftype">
+                            Filter by type
+                        </label>
+
+                        <select id="ftype">
+
+                            <option value="all">All types</option>
+                            <option value="expense">Expenses</option>
+                            <option value="income">Income</option>
+
+                        </select>
+
+
+                        <label class="sr" for="fcat">
+                            Filter by category
+                        </label>
+
+                        <select id="fcat"></select>
+
+                    </div>
+
+
+                    <!-- Transaction List -->
+                    <ul class="list" id="list"></ul>
+
+                </section>
+
+            </div>
+
+        </main>
+
+    </div>
+
+
+    <!-- ================= UNDO NOTIFICATION ================= -->
+    <div class="toast" id="toast" role="status">
+
+        <span id="tmsg"></span>
+
+        <button type="button" id="undo">
+            Undo
+        </button>
+
+    </div>
+
+
+    <!-- ================= JAVASCRIPT ================= -->
+    <script src="script.js"></script>
+
+</body>
+</html>
